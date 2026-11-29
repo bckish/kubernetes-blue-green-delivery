@@ -30,3 +30,18 @@ Requires Docker, Kind, kubectl and Python 3. The workloads use `nginx:1.27-alpin
 Kind Kubernetes v1.34.3: both deployments reached two Ready replicas; the stable Service returned `blue`, then `green` after promotion, and `blue` after rollback. Bash syntax and Kustomize rendering passed. The test did not measure continuous traffic loss or provision any cloud infrastructure.
 
 A second safety test scaled the inactive green deployment to zero; promotion was refused, the Service selector remained blue, and live HTTP traffic still returned blue. The inactive deployment was then restored.
+
+## Argo Rollouts progressive delivery
+
+The separate controller-owned lab uses a Rollout, active and preview ClusterIP Services, readiness probes and manual promotion. Install the matching v1.8.5 `kubectl-argo-rollouts` plugin on PATH, then use an isolated Kind cluster:
+
+```bash
+kind create cluster --name rollout-controller --image kindest/node:v1.34.3 --kubeconfig ./rollout-controller.kubeconfig
+kubectl --kubeconfig ./rollout-controller.kubeconfig create namespace argo-rollouts
+kubectl --kubeconfig ./rollout-controller.kubeconfig apply -n argo-rollouts -f https://github.com/argoproj/argo-rollouts/releases/download/v1.8.5/install.yaml
+kubectl --kubeconfig ./rollout-controller.kubeconfig -n argo-rollouts rollout status deployment/argo-rollouts
+bash scripts/verify-rollouts.sh ./rollout-controller.kubeconfig
+kind delete cluster --name rollout-controller --kubeconfig ./rollout-controller.kubeconfig
+```
+
+Verified 29 November 2026: the actual controller reached Healthy for blue, Paused with green preview while the active endpoint still returned blue, and Healthy with green after manual promotion. After the old ReplicaSet scaled down, the inverse transition also paused with blue preview while active stayed green, then returned blue after promotion. Initial tests revealed that traffic alone is insufficient to establish controller reconciliation and that plugin flags must follow the plugin name; the repeatable script explicitly waits for controller status and uses the corrected invocation. This is an observed local traffic switch, not a zero-loss or production SLA measurement. See the [Argo Rollouts blue-green documentation](https://argo-rollouts.readthedocs.io/en/stable/features/bluegreen/).
