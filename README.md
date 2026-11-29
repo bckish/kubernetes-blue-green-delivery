@@ -45,3 +45,11 @@ kind delete cluster --name rollout-controller --kubeconfig ./rollout-controller.
 ```
 
 Verified 29 November 2026: the actual controller reached Healthy for blue, Paused with green preview while the active endpoint still returned blue, and Healthy with green after manual promotion. After the old ReplicaSet scaled down, the inverse transition also paused with blue preview while active stayed green, then returned blue after promotion. Initial tests revealed that traffic alone is insufficient to establish controller reconciliation and that plugin flags must follow the plugin name; the repeatable script explicitly waits for controller status and uses the corrected invocation. This is an observed local traffic switch, not a zero-loss or production SLA measurement. See the [Argo Rollouts blue-green documentation](https://argo-rollouts.readthedocs.io/en/stable/features/bluegreen/).
+
+## Scoped pod-replacement resilience drill
+
+```bash
+bash scripts/verify-resilience.sh ./rollout-controller.kubeconfig
+```
+
+This separate lab uses the original two-replica blue deployment and stable Service in a newly created disposable Kind namespace. It sends 45 once-per-second HTTP samples from an internal probe and removes exactly one active pod after the first two successful samples. The script verifies that the old pod is gone, the deployment replaces it with two Ready replicas, and every sampled request returned blue. Verified 29 November 2026: 45/45 samples succeeded and the Deployment restored readiness. This limited controlled disturbance is not comprehensive chaos engineering, a zero-downtime guarantee or a production SLA measurement.
