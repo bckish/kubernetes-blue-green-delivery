@@ -90,3 +90,18 @@ python3 -W error promotion/signed.py
 The second exercise uses two distinct ephemeral ECDSA P-256 signing keys to model independent test and reviewer trust anchors. The verifier checks the exact signed bytes, target environment, immutable Git SHA, artifact SHA-256 and bounded validity window before calling the existing fast-forward promotion gate. Production additionally requires signed QA evidence and a separate signed approval. Untrusted evidence cannot advance the temporary environment ref. No real GitHub branch, credentials or release environment is touched.
 
 Verified 30 November 2026: the three original promotion tests and three signed-gate tests passed. Ordered promotion succeeded with independent signatures; modified evidence, unrelated key, wrong stage, expired approval, cross-revision and digest mismatches, denied or missing approval and the same signer used for both roles were refused. This is a local trust fixture, not actual GitHub protected environments, real organizational identity, durable key custody, revocation or production approval automation.
+
+## Independent Node.js, Go and Spring Boot releases with Argo Rollouts
+
+```bash
+kind create cluster --name language-rollouts --image kindest/node:v1.34.3 --kubeconfig ./languages.kubeconfig
+kubectl --kubeconfig ./languages.kubeconfig create namespace argo-rollouts
+kubectl --kubeconfig ./languages.kubeconfig apply -n argo-rollouts -f https://github.com/argoproj/argo-rollouts/releases/download/v1.8.5/install.yaml
+kubectl --kubeconfig ./languages.kubeconfig -n argo-rollouts rollout status deployment/argo-rollouts --timeout=180s
+bash languages/verify.sh ./languages.kubeconfig
+kind delete cluster --name language-rollouts --kubeconfig ./languages.kubeconfig
+```
+
+Install the matching v1.8.5 `kubectl-argo-rollouts` plugin, Docker and Kind first. The lab builds six independent non-root release images (v1/v2 for each language), imports them into local Kind, and creates three actual Rollout resources with separate active and preview Services. Version identity is baked into each image rather than injected through a live mutable ConfigMap. The script waits for each controller to report Paused, checks real version responses from both Services, manually promotes, waits for Healthy and scales down the old ReplicaSet before switching back. The workflow repeats the test in a runner-local Kind cluster.
+
+Verified 30 November 2026: each of Node.js, Go and Spring Boot independently returned v1 active/v2 preview before first promotion, v2 after promotion, v2 active/v1 preview on reverse release, and v1 after rollback. These are minimal original HTTP release fixtures rather than production business services; no external traffic, registry push, zero-loss SLA or paid Kubernetes service is claimed.
