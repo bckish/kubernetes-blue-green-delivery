@@ -79,3 +79,14 @@ kind delete cluster --name promotion-lab --kubeconfig ./promotion.kubeconfig
 ```
 
 Verified 30 November 2026: both real controllers applied the initial v1 ConfigMap in their own dev, QA and prod namespaces, then sequentially applied the exact same candidate Git revision as v2. Later environments remained at v1 until promoted; both production fixtures repaired deliberate drift. The script checks the revision recorded by each controller. It demonstrates reconciliation and ordered Git refs, not protected environment approvals, signed artifacts, automated production authorization or workloads on paid infrastructure.
+
+## Signed release approval gate
+
+```bash
+python3 -W error promotion/verify.py
+python3 -W error promotion/signed.py
+```
+
+The second exercise uses two distinct ephemeral ECDSA P-256 signing keys to model independent test and reviewer trust anchors. The verifier checks the exact signed bytes, target environment, immutable Git SHA, artifact SHA-256 and bounded validity window before calling the existing fast-forward promotion gate. Production additionally requires signed QA evidence and a separate signed approval. Untrusted evidence cannot advance the temporary environment ref. No real GitHub branch, credentials or release environment is touched.
+
+Verified 30 November 2026: the three original promotion tests and three signed-gate tests passed. Ordered promotion succeeded with independent signatures; modified evidence, unrelated key, wrong stage, expired approval, cross-revision and digest mismatches, denied or missing approval and the same signer used for both roles were refused. This is a local trust fixture, not actual GitHub protected environments, real organizational identity, durable key custody, revocation or production approval automation.
