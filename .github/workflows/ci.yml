@@ -10,7 +10,38 @@ jobs:
       - run: bash -n scripts/promote.sh
       - run: bash -n scripts/verify-rollouts.sh
       - run: bash -n scripts/verify-resilience.sh
+      - run: bash -n languages/verify.sh
       - run: python3 -W error promotion/verify.py
       - run: python3 -W error promotion/signed.py
       - run: bash -n gitops-multi/fixture.sh && bash -n gitops-multi/verify.sh && kubectl kustomize gitops-multi/release >/dev/null
       - run: kubectl kustomize k8s >/dev/null
+  language-rollouts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - name: Install local cluster and rollout tools
+        run: |
+          go install sigs.k8s.io/kind@v0.30.0
+          mkdir -p "$RUNNER_TEMP/lab-bin"
+          cd "$RUNNER_TEMP/lab-bin"
+          curl -fsSLO https://dl.k8s.io/release/v1.34.3/bin/linux/amd64/kubectl
+          curl -fsSLO https://dl.k8s.io/release/v1.34.3/bin/linux/amd64/kubectl.sha256
+          echo "$(cat kubectl.sha256)  kubectl" | sha256sum -c -
+          curl -fsSL https://github.com/argoproj/argo-rollouts/releases/download/v1.8.5/kubectl-argo-rollouts-linux-amd64 -o kubectl-argo-rollouts
+          echo '4e57042def9bb4fc4a02d8b451c57bade4bc73f8f16bd31f18b1643c1471c6c5  kubectl-argo-rollouts' | sha256sum -c -
+          chmod +x kubectl kubectl-argo-rollouts
+          echo "$RUNNER_TEMP/lab-bin" >> "$GITHUB_PATH"
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Start disposable local controller
+        run: |
+          kind create cluster --name language-rollouts-ci --image kindest/node:v1.34.3 --kubeconfig "$RUNNER_TEMP/rollouts.kubeconfig" --wait 120s
+          kubectl --kubeconfig "$RUNNER_TEMP/rollouts.kubeconfig" create namespace argo-rollouts
+          kubectl --kubeconfig "$RUNNER_TEMP/rollouts.kubeconfig" apply -n argo-rollouts -f https://github.com/argoproj/argo-rollouts/releases/download/v1.8.5/install.yaml
+          kubectl --kubeconfig "$RUNNER_TEMP/rollouts.kubeconfig" -n argo-rollouts rollout status deployment/argo-rollouts --timeout=180s
+      - run: bash languages/verify.sh "$RUNNER_TEMP/rollouts.kubeconfig"
+      - if: always()
+        run: kind delete cluster --name language-rollouts-ci --kubeconfig "$RUNNER_TEMP/rollouts.kubeconfig"
