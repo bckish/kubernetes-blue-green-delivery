@@ -105,3 +105,18 @@ kind delete cluster --name language-rollouts --kubeconfig ./languages.kubeconfig
 Install the matching v1.8.5 `kubectl-argo-rollouts` plugin, Docker and Kind first. The lab builds six independent non-root release images (v1/v2 for each language), imports them into local Kind, and creates three actual Rollout resources with separate active and preview Services. Version identity is baked into each image rather than injected through a live mutable ConfigMap. The script waits for each controller to report Paused, checks real version responses from both Services, manually promotes, waits for Healthy and scales down the old ReplicaSet before switching back. The workflow repeats the test in a runner-local Kind cluster.
 
 Verified 30 November 2026: each of Node.js, Go and Spring Boot independently returned v1 active/v2 preview before first promotion, v2 after promotion, v2 active/v1 preview on reverse release, and v1 after rollback. These are minimal original HTTP release fixtures rather than production business services; no external traffic, registry push, zero-loss SLA or paid Kubernetes service is claimed.
+
+## Application GitOps: candidate → QA → stage → production
+
+```bash
+kind create cluster --name application-gitops --image kindest/node:v1.34.3 --kubeconfig ./apps.kubeconfig
+helm --kubeconfig ./apps.kubeconfig upgrade --install argocd argo-cd --repo https://argoproj.github.io/argo-helm --version 10.20.0 --namespace argocd --create-namespace --wait
+bash gitops-apps/verify.sh ./apps.kubeconfig
+kind delete cluster --name application-gitops --kubeconfig ./apps.kubeconfig
+```
+
+This lab builds the six language release images, creates a temporary Git source containing separate Kustomize paths for Node.js, Go and Spring Boot and a release manifest with local image IDs, and exposes only read-only Git HTTP inside Kind. Twelve independently reconciled Argo CD Applications target candidate, QA, stage and production namespaces under Restricted Pod Security. Workloads run non-root without service-account tokens, capabilities or mutable root filesystems. Images are local-only version tags, not remote signed image digests.
+
+The candidate must serve the correct v2 responses before a new test statement is signed. The existing signed promotion gate then requires the exact revision, artifact digest, prior stage and bounded validity; production additionally requires an independent ephemeral reviewer signature. A successful gate updates the matching local fixture branch using an expected old revision. Argo CD reconciles only that stage; later environments stay at v1 until released. All signatures are synthetic local test evidence, not real GitHub approval or identity.
+
+Verified 30 November 2026: all twelve actual Applications reached Synced/Healthy with the expected Git revision and HTTP response; skipped QA and missing production approval were refused; QA, stage and prod promoted the same candidate commit and the controller repaired a deliberately scaled-down production fixture. The six previous signed/unsigned gate tests also passed after adding configurable stage order. CI repeats the actual local Argo CD exercise. Real GitHub environment protection, signed registry artifacts, supply-chain scanning for each image, actual business endpoints and paid deployments are not established.

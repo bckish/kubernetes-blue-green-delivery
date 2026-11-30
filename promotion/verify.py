@@ -22,10 +22,10 @@ def artifact_digest(repo, commit):
     return hashlib.sha256(payload).hexdigest()
 
 
-def promote(repo, target, candidate, evidence):
-    if target not in STAGES or not re.fullmatch(r"[a-f0-9]{40}", candidate):
+def promote(repo, target, candidate, evidence, stages=STAGES):
+    if target not in stages or not re.fullmatch(r"[a-f0-9]{40}", candidate):
         raise ValueError("invalid stage or immutable commit")
-    if revision(repo, STAGES[target]) != candidate:
+    if revision(repo, stages[target]) != candidate:
         raise ValueError("candidate has not reached the prerequisite stage")
     if evidence.get("revision") != candidate or evidence.get("digest") != artifact_digest(repo, candidate) or evidence.get("tests") != "passed":
         raise ValueError("revision-aligned test evidence is required")
