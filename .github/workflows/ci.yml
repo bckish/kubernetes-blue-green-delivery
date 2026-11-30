@@ -10,4 +10,5 @@ jobs:
       - run: bash -n scripts/promote.sh
       - run: bash -n scripts/verify-rollouts.sh
       - run: bash -n scripts/verify-resilience.sh
+      - run: python3 -W error promotion/verify.py
       - run: kubectl kustomize k8s >/dev/null
