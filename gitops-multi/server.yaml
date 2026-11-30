@@ -1,0 +1,27 @@
+apiVersion: v1
+kind: Namespace
+metadata: {name: git-promotion}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: git-server, namespace: git-promotion}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: git-server}}
+  template:
+    metadata: {labels: {app: git-server}}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: server
+          image: gitops-promotion-source:local
+          imagePullPolicy: Never
+          ports: [{containerPort: 8080}]
+          readinessProbe: {tcpSocket: {port: 8080}}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: git-server, namespace: git-promotion}
+spec:
+  selector: {app: git-server}
+  ports: [{port: 8080, targetPort: 8080}]
