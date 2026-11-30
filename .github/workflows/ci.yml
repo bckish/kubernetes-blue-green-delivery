@@ -11,5 +11,6 @@ jobs:
       - run: bash -n scripts/verify-rollouts.sh
       - run: bash -n scripts/verify-resilience.sh
       - run: python3 -W error promotion/verify.py
+      - run: python3 -W error promotion/signed.py
       - run: bash -n gitops-multi/fixture.sh && bash -n gitops-multi/verify.sh && kubectl kustomize gitops-multi/release >/dev/null
       - run: kubectl kustomize k8s >/dev/null
