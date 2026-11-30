@@ -63,3 +63,19 @@ python3 -W error promotion/verify.py
 The exercise creates a temporary Git repository with candidate, dev, QA and prod refs. It requires the exact immutable candidate SHA and SHA-256 of the release artifact, test evidence matching both, and the prior environment at the same revision. Prod additionally requires synthetic QA and reviewer approval evidence. Promotion uses a fast-forward check and expected-old-value ref update in the temporary repository; no GitHub or deployment refs are changed.
 
 Verified 30 November 2026: all three tests passed: ordered dev→QA→prod preserved the exact commit/artifact, skipped/missing approval was refused, and stale or failed evidence left the environment unchanged. The approval is intentionally fixture data, not a real identity/signature, GitHub protected environment or production release authorization mechanism.
+
+## Multi-environment Argo CD and Flux reconciliation
+
+Use a fresh local Kind cluster with Argo CD and Flux installed. The lab uses mutually exclusive controller namespaces and a synthetic internal Git source, not a remote writable repository.
+
+```bash
+kind create cluster --name promotion-lab --image kindest/node:v1.34.3 --kubeconfig ./promotion.kubeconfig
+helm --kubeconfig ./promotion.kubeconfig upgrade --install argocd argo-cd --repo https://argoproj.github.io/argo-helm --version 10.20.0 --namespace argocd --create-namespace --wait
+kubectl --kubeconfig ./promotion.kubeconfig apply -f https://github.com/fluxcd/flux2/releases/download/v2.10.1/install.yaml
+kubectl --kubeconfig ./promotion.kubeconfig -n flux-system rollout status deployment/source-controller --timeout=180s
+kubectl --kubeconfig ./promotion.kubeconfig -n flux-system rollout status deployment/kustomize-controller --timeout=180s
+bash gitops-multi/verify.sh ./promotion.kubeconfig
+kind delete cluster --name promotion-lab --kubeconfig ./promotion.kubeconfig
+```
+
+Verified 30 November 2026: both real controllers applied the initial v1 ConfigMap in their own dev, QA and prod namespaces, then sequentially applied the exact same candidate Git revision as v2. Later environments remained at v1 until promoted; both production fixtures repaired deliberate drift. The script checks the revision recorded by each controller. It demonstrates reconciliation and ordered Git refs, not protected environment approvals, signed artifacts, automated production authorization or workloads on paid infrastructure.
