@@ -53,3 +53,13 @@ bash scripts/verify-resilience.sh ./rollout-controller.kubeconfig
 ```
 
 This separate lab uses the original two-replica blue deployment and stable Service in a newly created disposable Kind namespace. It sends 45 once-per-second HTTP samples from an internal probe and removes exactly one active pod after the first two successful samples. The script verifies that the old pod is gone, the deployment replaces it with two Ready replicas, and every sampled request returned blue. Verified 29 November 2026: 45/45 samples succeeded and the Deployment restored readiness. This limited controlled disturbance is not comprehensive chaos engineering, a zero-downtime guarantee or a production SLA measurement.
+
+## Local immutable release promotion gate
+
+```bash
+python3 -W error promotion/verify.py
+```
+
+The exercise creates a temporary Git repository with candidate, dev, QA and prod refs. It requires the exact immutable candidate SHA and SHA-256 of the release artifact, test evidence matching both, and the prior environment at the same revision. Prod additionally requires synthetic QA and reviewer approval evidence. Promotion uses a fast-forward check and expected-old-value ref update in the temporary repository; no GitHub or deployment refs are changed.
+
+Verified 30 November 2026: all three tests passed: ordered dev→QA→prod preserved the exact commit/artifact, skipped/missing approval was refused, and stale or failed evidence left the environment unchanged. The approval is intentionally fixture data, not a real identity/signature, GitHub protected environment or production release authorization mechanism.
