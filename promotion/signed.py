@@ -41,8 +41,8 @@ def valid_window(value, now):
 
 
 def promote_signed(repo, target, candidate, test, test_signature, test_key,
-                   approval=None, approval_signature=None, reviewer_key=None, now=None):
-    if target not in STAGES or not re.fullmatch(r"[a-f0-9]{40}", candidate):
+                   approval=None, approval_signature=None, reviewer_key=None, now=None, stages=STAGES):
+    if target not in stages or not re.fullmatch(r"[a-f0-9]{40}", candidate):
         raise ValueError("invalid stage or immutable commit")
     now = int(time.time()) if now is None else now
     value = verify_statement(test, test_signature, test_key)
@@ -60,7 +60,7 @@ def promote_signed(repo, target, candidate, test, test_signature, test_key,
                 or decision.get("decision") != "approved" or value.get("qa_tests") != "passed"):
             raise ValueError("signed QA evidence and independent approval required")
         evidence.update(qa_tests="passed", approved=True, reviewer="synthetic-reviewer")
-    promote(repo, target, candidate, evidence)
+    promote(repo, target, candidate, evidence, stages=stages)
 
 
 class SignedPromotionTests(unittest.TestCase):

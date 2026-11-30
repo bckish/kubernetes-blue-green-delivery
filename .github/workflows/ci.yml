@@ -11,6 +11,7 @@ jobs:
       - run: bash -n scripts/verify-rollouts.sh
       - run: bash -n scripts/verify-resilience.sh
       - run: bash -n languages/verify.sh
+      - run: bash -n gitops-apps/verify.sh
       - run: python3 -W error promotion/verify.py
       - run: python3 -W error promotion/signed.py
       - run: bash -n gitops-multi/fixture.sh && bash -n gitops-multi/verify.sh && kubectl kustomize gitops-multi/release >/dev/null
@@ -45,3 +46,29 @@ jobs:
       - run: bash languages/verify.sh "$RUNNER_TEMP/rollouts.kubeconfig"
       - if: always()
         run: kind delete cluster --name language-rollouts-ci --kubeconfig "$RUNNER_TEMP/rollouts.kubeconfig"
+  application-gitops:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+          cache: false
+      - name: Install Kind and kubectl
+        run: |
+          go install sigs.k8s.io/kind@v0.30.0
+          mkdir -p "$RUNNER_TEMP/lab-bin"
+          cd "$RUNNER_TEMP/lab-bin"
+          curl -fsSLO https://dl.k8s.io/release/v1.34.3/bin/linux/amd64/kubectl
+          curl -fsSLO https://dl.k8s.io/release/v1.34.3/bin/linux/amd64/kubectl.sha256
+          echo "$(cat kubectl.sha256)  kubectl" | sha256sum -c -
+          chmod +x kubectl
+          echo "$RUNNER_TEMP/lab-bin" >> "$GITHUB_PATH"
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Start disposable Argo CD cluster
+        run: |
+          kind create cluster --name application-gitops-ci --image kindest/node:v1.34.3 --kubeconfig "$RUNNER_TEMP/apps.kubeconfig" --wait 120s
+          helm --kubeconfig "$RUNNER_TEMP/apps.kubeconfig" upgrade --install argocd argo-cd --repo https://argoproj.github.io/argo-helm --version 10.20.0 --namespace argocd --create-namespace --wait --timeout 5m
+      - run: bash gitops-apps/verify.sh "$RUNNER_TEMP/apps.kubeconfig"
+      - if: always()
+        run: kind delete cluster --name application-gitops-ci --kubeconfig "$RUNNER_TEMP/apps.kubeconfig"
