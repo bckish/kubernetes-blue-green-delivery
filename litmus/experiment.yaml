@@ -1,0 +1,19 @@
+apiVersion: litmuschaos.io/v1alpha1
+kind: ChaosExperiment
+metadata:
+  name: pod-delete
+  labels: {name: pod-delete, app.kubernetes.io/part-of: litmus}
+spec:
+  definition:
+    scope: Namespaced
+    labels: {name: pod-delete, app.kubernetes.io/part-of: litmus}
+    image: litmuschaos/go-runner:3.31.0
+    imagePullPolicy: IfNotPresent
+    command: [/bin/bash]
+    args: [-c, "./experiments -name pod-delete"]
+    env:
+      - {name: TOTAL_CHAOS_DURATION, value: "10"}
+      - {name: CHAOS_INTERVAL, value: "5"}
+      - {name: FORCE, value: "false"}
+      - {name: PODS_AFFECTED_PERC, value: "50"}
+      - {name: SEQUENCE, value: serial}

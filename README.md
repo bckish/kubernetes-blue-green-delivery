@@ -120,3 +120,26 @@ This lab builds the six language release images, creates a temporary Git source 
 The candidate must serve the correct v2 responses before a new test statement is signed. The existing signed promotion gate then requires the exact revision, artifact digest, prior stage and bounded validity; production additionally requires an independent ephemeral reviewer signature. A successful gate updates the matching local fixture branch using an expected old revision. Argo CD reconciles only that stage; later environments stay at v1 until released. All signatures are synthetic local test evidence, not real GitHub approval or identity.
 
 Verified 30 November 2026: all twelve actual Applications reached Synced/Healthy with the expected Git revision and HTTP response; skipped QA and missing production approval were refused; QA, stage and prod promoted the same candidate commit and the controller repaired a deliberately scaled-down production fixture. The six previous signed/unsigned gate tests also passed after adding configurable stage order. CI repeats the actual local Argo CD exercise. Real GitHub environment protection, signed registry artifacts, supply-chain scanning for each image, actual business endpoints and paid deployments are not established.
+## Commit-to-registry-to-GitOps local platform
+
+```bash
+bash platform/verify.sh
+```
+
+The script creates a fresh disposable Kind cluster and a TLS-protected Distribution 3.0.0 registry on a dedicated internal Docker network, with a generated one-day trust anchor and bcrypt basic credentials. Skopeo publishes two actual Node.js images by exact source SHA only after their HTTP tests pass. A local Git post-commit hook records each source revision. The pipeline builds the exact archived commit, records the registry manifest digest, and emits a Git release manifest with Restricted workload settings, explicit resource requests/limits, quota and a namespace-local image pull secret reference. The secret itself is never committed.
+
+Actual Argo CD (Helm chart 10.20.0) reconciles independent candidate and QA Applications. A pod without the registry secret must fail with an authorization-specific image pull error; authenticated digest-pinned deployments serve the expected HTTP versions. A deliberately broken synthetic source commit fails its build and never publishes its tag or changes release refs. The QA release advances only after actual candidate health and the existing signed QA gate; Argo CD repairs a replica-count drift.
+
+Verified 30 November 2026: the full local end-to-end pipeline passed on rerun, including the denied no-secret pull, exact source and image manifest annotations, both versions, failed-build hold, quota and drift repair. This is a disposable local equivalent of ECR integration and zero-touch platform/CI/CD. The basic lab credential is shared for publication and pull; production needs scoped short-lived identity, protected branches, signed image provenance and a separately approved release policy. No real ECR authentication, AWS infrastructure, externally accessible registry or production release was used.
+
+## Namespaced Litmus resilience rehearsal
+
+```bash
+kind create cluster --name litmus-lab --image kindest/node:v1.34.3 --kubeconfig ./litmus.kubeconfig
+bash litmus/verify.sh ./litmus.kubeconfig
+kind delete cluster --name litmus-lab --kubeconfig ./litmus.kubeconfig
+```
+
+The official Litmus core chart 3.31.1 (operator and runner 3.31.0) is installed in namespaced mode with usage monitoring disabled. The verifier creates two synthetic HTTP replicas and a namespace-only experiment identity, confirms that it cannot delete pods in the unrelated default namespace, then starts only the official pod-replacement experiment against its own fixture. A successful test requires the actual ChaosResult verdict to be Pass, a changed replica UID set, two Ready replicas and a successful HTTP response.
+
+Verified 30 November 2026: the corrected experiment labels resolved the runner startup failure; an actual Litmus experiment completed with Pass, a synthetic pod was replaced, both replicas recovered and HTTP responded. This is a bounded local resilience test, not a production fault injection, zero-downtime guarantee or multi-node availability measurement. Do not use the test identity or fixture against existing workloads. See [Litmus execution plane](https://docs.litmuschaos.io/docs/user-guides/install-without-chaoscenter).
